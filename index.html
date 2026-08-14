@@ -1,0 +1,179 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Kitap Okuma — Verimlilik Takibi</title>
+<style>
+:root{
+  --bg:#080b14;--card:rgba(18,23,38,.86);--border:rgba(255,255,255,.08);
+  --text:#f5f7ff;--muted:#8992aa;--blue:#6c7cff;--cyan:#38d9ff;
+  --green:#42e695;--danger:#ff6577;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+body{
+  min-height:100vh;font-family:Inter,Arial,sans-serif;color:var(--text);padding:28px;
+  background:radial-gradient(circle at 10% 0%,rgba(108,124,255,.18),transparent 30%),
+             radial-gradient(circle at 90% 10%,rgba(56,217,255,.10),transparent 25%),var(--bg);
+}
+.app{width:min(850px,100%);margin:auto}
+.header{display:flex;align-items:center;justify-content:space-between;margin-bottom:24px}
+.logo{display:flex;align-items:center;gap:13px}
+.logo-icon{width:50px;height:50px;border-radius:16px;display:grid;place-items:center;
+background:linear-gradient(135deg,var(--blue),#a66cff);font-size:24px}
+h1{font-size:22px}.subtitle{color:var(--muted);font-size:13px;margin-top:3px}
+.card{background:var(--card);border:1px solid var(--border);border-radius:22px;padding:22px;margin-bottom:18px}
+label{display:block;color:var(--muted);font-size:12px;margin-bottom:7px}
+input{
+width:100%;padding:13px 14px;border-radius:12px;border:1px solid var(--border);
+background:rgba(255,255,255,.04);color:var(--text);outline:none;font-size:14px
+}
+input:focus{border-color:rgba(108,124,255,.6)}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+button{
+margin-top:14px;border:0;border-radius:12px;padding:12px 16px;background:var(--blue);
+color:white;font-weight:700;cursor:pointer;width:100%
+}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}
+.stat{background:var(--card);border:1px solid var(--border);border-radius:18px;padding:18px}
+.stat-label{color:var(--muted);font-size:11px}.stat-value{font-size:25px;font-weight:750;margin-top:5px}
+.progress-head{display:flex;justify-content:space-between;margin-bottom:10px}
+.percent{font-size:22px;font-weight:750;color:var(--cyan)}
+.track{height:11px;background:rgba(255,255,255,.07);border-radius:20px;overflow:hidden}
+.fill{height:100%;width:0;background:linear-gradient(90deg,var(--blue),var(--cyan));transition:.4s}
+.info{color:var(--muted);font-size:12px;line-height:1.6;margin-top:10px}
+.history{display:flex;flex-direction:column;gap:9px;margin-top:14px}
+.row{display:flex;justify-content:space-between;gap:12px;padding:12px;border:1px solid var(--border);
+border-radius:12px;background:rgba(255,255,255,.025);font-size:12px}
+.row span{color:var(--muted)}
+.reset{background:transparent;text-decoration:underline;color:var(--muted);margin-top:4px}
+@media(max-width:650px){.grid,.stats{grid-template-columns:1fr}.header{align-items:flex-start}}
+</style>
+
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#080b14">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Kitap Okuma">
+<link rel="apple-touch-icon" href="icon-192.svg">
+
+</head>
+<body>
+<div class="app">
+<header class="header">
+  <div class="logo">
+    <div class="logo-icon">📚</div>
+    <div><h1>Kitap Okuma</h1><p class="subtitle">Okuduğun sayfaları gir, ilerlemeni takip et.</p></div>
+  </div>
+</header>
+
+<section class="card">
+  <div class="grid">
+    <div>
+      <label for="bookName">Kitap adı</label>
+      <input id="bookName" type="text" placeholder="Örn. Kitabım">
+    </div>
+    <div>
+      <label for="totalPages">Toplam sayfa</label>
+      <input id="totalPages" type="number" min="1" placeholder="Örn. 300">
+    </div>
+  </div>
+  <div style="margin-top:14px">
+    <label for="readPages">Okuduğun sayfa</label>
+    <input id="readPages" type="number" min="0" placeholder="Örn. 45">
+  </div>
+  <button onclick="calculate()">Verimliliği Hesapla</button>
+</section>
+
+<section class="stats">
+  <div class="stat"><div class="stat-label">Okunan</div><div class="stat-value" id="readStat">0</div></div>
+  <div class="stat"><div class="stat-label">Kalan</div><div class="stat-value" id="remainingStat">0</div></div>
+  <div class="stat"><div class="stat-label">Verimlilik</div><div class="stat-value" id="percentStat">0%</div></div>
+</section>
+
+<section class="card" style="margin-top:18px">
+  <div class="progress-head">
+    <strong id="bookTitle">Kitap ilerlemesi</strong>
+    <div class="percent" id="percent">0%</div>
+  </div>
+  <div class="track"><div class="fill" id="fill"></div></div>
+  <p class="info" id="message">Kitabın toplam sayfasını ve okuduğun sayfa sayısını gir.</p>
+</section>
+
+<section class="card">
+  <strong>Okuma Geçmişi</strong>
+  <div class="history" id="history"></div>
+  <button class="reset" onclick="resetData()">Geçmişi sıfırla</button>
+</section>
+</div>
+
+<script>
+const $ = id => document.getElementById(id);
+
+function load(){ return JSON.parse(localStorage.getItem("bookReadingData") || "[]"); }
+function save(data){ localStorage.setItem("bookReadingData", JSON.stringify(data)); }
+
+function calculate(){
+  const name = $("bookName").value.trim() || "Kitabım";
+  const total = Number($("totalPages").value);
+  const read = Number($("readPages").value);
+
+  if(!total || total < 1){ alert("Toplam sayfa sayısını gir."); return; }
+  if(read < 0 || read > total){ alert("Okunan sayfa, toplam sayfadan fazla olamaz."); return; }
+
+  const percent = Math.round((read / total) * 100);
+  const remaining = total - read;
+
+  $("bookTitle").textContent = name;
+  $("readStat").textContent = read + " sayfa";
+  $("remainingStat").textContent = remaining + " sayfa";
+  $("percentStat").textContent = percent + "%";
+  $("percent").textContent = percent + "%";
+  $("fill").style.width = percent + "%";
+
+  $("message").textContent = percent === 100
+    ? "Kitabı tamamladın! 🎉"
+    : `Kitabın %${percent}'ini tamamladın. ${remaining} sayfa kaldı.`;
+
+  const data = load();
+  data.unshift({
+    name,total,read,percent,
+    date:new Date().toLocaleString("tr-TR")
+  });
+  save(data.slice(0,20));
+  renderHistory();
+}
+
+function renderHistory(){
+  const data = load();
+  $("history").innerHTML = data.length ? data.map(x => `
+    <div class="row">
+      <div><strong>${escapeHtml(x.name)}</strong><br><span>${x.date}</span></div>
+      <div>${x.read}/${x.total} sayfa<br><strong>%${x.percent}</strong></div>
+    </div>
+  `).join("") : '<p class="info">Henüz kayıt yok.</p>';
+}
+
+function escapeHtml(text){
+  return text.replace(/[&<>"']/g, c => ({
+    "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#039;"
+  }[c]));
+}
+
+function resetData(){
+  if(confirm("Okuma geçmişini silmek istediğine emin misin?")){
+    localStorage.removeItem("bookReadingData");
+    renderHistory();
+  }
+}
+renderHistory();
+</script>
+
+<script>
+if ("serviceWorker" in navigator) {
+  window.addEventListener("load", () => navigator.serviceWorker.register("sw.js"));
+}
+</script>
+
+</body>
+</html>
